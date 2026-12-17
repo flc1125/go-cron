@@ -12,7 +12,6 @@ The [Makefile](Makefile) provides the release commands. [versions.yaml](versions
 | Remote | `origin` |
 | Module set | `stable` |
 | Release branch | `release/<version>` |
-| Generated preparation branch | `prerelease_stable_<version>` |
 | Core tag | `<version>` |
 | Middleware tag | `<module-directory>/<version>` |
 | PR title | `Release <version>` |
@@ -20,7 +19,7 @@ The [Makefile](Makefile) provides the release commands. [versions.yaml](versions
 
 The stable set currently contains the core module and six middleware modules. They share one release version. The `internal/tools` and `tests` modules are excluded from published tags, although preparation updates the test module's internal dependencies.
 
-Use a Go toolchain supported by the repository, Git, Make, and an authenticated GitHub CLI (`gh`) with push and release access. Make builds the release tools in `.tools` as needed.
+Use a Go toolchain supported by the repository, Git with tag signing configured, Make, and an authenticated GitHub CLI (`gh`) with push and release access. Make builds the release tools in `.tools` as needed.
 
 Set the main branch and module set in your shell:
 
@@ -57,39 +56,29 @@ PREVIOUS_VERSION=v4.12.0
 
 ## 2. Prepare the release
 
-Create the release branch:
+Create the release branch from a clean working tree.
 
 ```sh
 git switch -c "release/$VERSION"
 ```
 
-Edit `module-sets.stable.version` in `versions.yaml` to match `$VERSION`, including the `v` prefix. Commit the configuration before running preparation:
+Set `module-sets.stable.version` in `versions.yaml` to `$VERSION`, including the `v` prefix. Run preparation on the same branch.
 
 ```sh
-git add versions.yaml
-git commit -m "chore(release): prepare $VERSION"
-git status --short --branch
 make prerelease MODSET="$MODSET"
+git status --short --branch
+git diff --check
+git diff
 ```
 
-The working tree must be clean when preparation starts. The command:
+`make prerelease` verifies the module sets, applies the version updates with `multimod prerelease --apply`, and runs `make go-mod-tidy` across all modules. It leaves the changes uncommitted on the current branch.
 
-1. Verifies the module-set configuration.
-2. Updates `version.go` and internal module requirements in `go.mod` files, including those in the test module.
-3. Runs module tidying.
-4. Creates `prerelease_stable_<version>` and commits the generated changes there.
-5. Returns to the original `release/<version>` branch.
-
-Merge the generated branch into the release branch and review the complete preparation diff:
+Check that `versions.yaml`, `Version()` in `version.go`, and the internal requirements in each `go.mod`, including `tests/go.mod`, agree. The string returned by `Version()` omits the `v` prefix. Once the diff contains only the intended release changes, commit them together.
 
 ```sh
-git merge --ff-only "prerelease_${MODSET}_${VERSION}"
-git diff --check "origin/$BASE_BRANCH...HEAD"
-git diff "origin/$BASE_BRANCH...HEAD"
+git commit -am "chore(release): prepare $VERSION"
 git status --short --branch
 ```
-
-Confirm that `versions.yaml`, the value returned by `Version()`, and the internal module requirements agree. The returned version string omits the `v` prefix. The worktree should be clean after the merge.
 
 ## 3. Open and merge the release PR
 
@@ -147,7 +136,7 @@ make add-tags MODSET="$MODSET"
 git tag --points-at HEAD --list "*$VERSION"
 ```
 
-`add-tags` verifies the module set and creates local annotated tags at `HEAD` by default. For the current stable set, expect seven tags pointing to the same commit:
+`add-tags` verifies the module set and creates local signed, annotated tags at `HEAD` by default. For the current stable set, expect seven tags pointing to the same commit:
 
 ```text
 v4.13.0
@@ -215,34 +204,7 @@ Read the published body again after an update.
 
 ### gorelease reports missing checksums
 
-Run `go mod tidy` in the affected module, inspect the resulting `go.mod` and `go.sum` changes, and rerun gorelease. Commit any reviewed changes before invoking prerelease, which requires a clean worktree. If diagnostics persist, investigate and record them rather than treating the Make exit status as a passing result.
-
-### prerelease reports a dirty worktree while Git reports it clean
-
-Compare Git's status with its ignore rules:
-
-```sh
-git status --short --untracked-files=all
-git status --short --ignored
-git check-ignore -v .agents skills-lock.json
-```
-
-During the `v4.13.0` release, multimod's Git library treated `.agents/` and `skills-lock.json` as untracked even though `.git/info/exclude` ignored them for Git. Adding the entries to the repository's `.gitignore` and committing the change resolved the failure. These rules are now part of the repository.
-
-### The generated prerelease branch already exists
-
-A repeated preparation run can fail when `prerelease_stable_<version>` already exists. The failed command may have updated version files before attempting to create the branch.
-
-Inspect both the worktree and the existing branch:
-
-```sh
-git status --short --branch
-git diff
-git log --oneline "HEAD..prerelease_${MODSET}_${VERSION}"
-git diff "HEAD...prerelease_${MODSET}_${VERSION}"
-```
-
-If the existing branch contains the correct preparation changes, use it after resolving the failed run's worktree changes. If regeneration is needed, rename the existing branch to an unused backup name, revert only the changes produced by the failed run, and rerun preparation from the clean release branch. Preserve unrelated work when resolving the state.
+Run `go mod tidy` in the affected module, inspect the resulting `go.mod` and `go.sum` changes, and rerun gorelease. If diagnostics persist, investigate and record them before proceeding.
 
 ## Release notes conventions
 

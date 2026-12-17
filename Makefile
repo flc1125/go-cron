@@ -30,7 +30,7 @@ GOCOVMERGE = $(TOOLS)/gocovmerge
 $(TOOLS)/gocovmerge: PACKAGE=github.com/wadey/gocovmerge
 
 MULTIMOD = $(TOOLS)/multimod
-$(TOOLS)/multimod: PACKAGE=go.opentelemetry.io/build-tools/multimod
+$(TOOLS)/multimod: PACKAGE=github.com/flc1125/go-build-tools/cmd/multimod
 
 .PHONY: tools
 tools: $(GOLANGCI_LINT) $(GORELEASE) $(GOCOVMERGE) $(MULTIMOD)
@@ -149,7 +149,8 @@ verify-mods: $(MULTIMOD)
 .PHONY: prerelease
 prerelease: verify-mods
 	@[ "${MODSET}" ] || ( echo ">> env var MODSET is not set"; exit 1 )
-	$(MULTIMOD) prerelease -m ${MODSET}
+	$(MULTIMOD) prerelease -m "${MODSET}" --apply
+	$(MAKE) go-mod-tidy
 
 COMMIT ?= "HEAD"
 .PHONY: add-tags
