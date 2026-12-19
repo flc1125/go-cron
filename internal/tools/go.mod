@@ -3,7 +3,7 @@ module github.com/flc1125/go-cron/v4/internal/tools
 go 1.26.0
 
 require (
-	github.com/flc1125/go-build-tools v0.2.0
+	github.com/flc1125/go-build-tools v0.3.0
 	github.com/golangci/golangci-lint/v2 v2.16.0
 	github.com/wadey/gocovmerge v0.0.0-20160331181800-b5bfa59ec0ad
 	golang.org/x/exp v0.0.0-20261214193729-c46b427933ef
