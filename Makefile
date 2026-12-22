@@ -149,8 +149,7 @@ verify-mods: $(MULTIMOD)
 .PHONY: prerelease
 prerelease: verify-mods
 	@[ "${MODSET}" ] || ( echo ">> env var MODSET is not set"; exit 1 )
-	$(MULTIMOD) prerelease -m "${MODSET}" --apply
-	$(MAKE) go-mod-tidy
+	$(MULTIMOD) prerelease -m "${MODSET}"
 
 COMMIT ?= "HEAD"
 .PHONY: add-tags
