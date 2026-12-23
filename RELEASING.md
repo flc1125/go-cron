@@ -12,6 +12,7 @@ The [Makefile](Makefile) provides the release commands. [versions.yaml](versions
 | Remote | `origin` |
 | Module set | `stable` |
 | Release branch | `release/<version>` |
+| Generated preparation branch | `prerelease_stable_<version>` |
 | Core tag | `<version>` |
 | Middleware tag | `<module-directory>/<version>` |
 | PR title | `Release <version>` |
@@ -62,21 +63,29 @@ Create the release branch from a clean working tree.
 git switch -c "release/$VERSION"
 ```
 
-Set `module-sets.stable.version` in `versions.yaml` to `$VERSION`, including the `v` prefix. Run preparation on the same branch.
+Set `module-sets.stable.version` in `versions.yaml` to `$VERSION`, including the `v` prefix. Commit the configuration and confirm the working tree is clean before running preparation.
 
 ```sh
-make prerelease MODSET="$MODSET"
+git add versions.yaml
+git commit -m "chore(release): prepare $VERSION"
 git status --short --branch
-git diff --check
-git diff
+make prerelease MODSET="$MODSET"
 ```
 
-`make prerelease` verifies the module sets, applies the version updates with `multimod prerelease --apply`, and runs `make go-mod-tidy` across all modules. It leaves the changes uncommitted on the current branch.
+`make prerelease` verifies the module sets. In a temporary Git worktree, `multimod` updates `version.go` and internal module requirements, runs `go mod tidy` for the selected and affected modules, and commits the changes on a new local branch. Your checkout stays on `release/$VERSION`.
 
-Check that `versions.yaml`, `Version()` in `version.go`, and the internal requirements in each `go.mod`, including `tests/go.mod`, agree. The string returned by `Version()` omits the `v` prefix. Once the diff contains only the intended release changes, commit them together.
+Confirm that the command created the expected branch and review its changes. If there are no updates, `multimod` creates no branch or commit.
 
 ```sh
-git commit -am "chore(release): prepare $VERSION"
+PREP_BRANCH="prerelease_${MODSET}_${VERSION}"
+git diff --check "HEAD...$PREP_BRANCH"
+git diff "HEAD...$PREP_BRANCH"
+```
+
+Check that `Version()` in `version.go` and the internal requirements in each `go.mod`, including `tests/go.mod`, match `versions.yaml`. The string returned by `Version()` omits the `v` prefix. Fast-forward the release branch to include the prepared commit.
+
+```sh
+git merge --ff-only "$PREP_BRANCH"
 git status --short --branch
 ```
 
